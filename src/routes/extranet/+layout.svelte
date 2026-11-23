@@ -1,17 +1,18 @@
 <script>
 	import { onMount } from 'svelte';
 	import '$lib/portal.css';
-	import { auth, initAuth } from '$lib/auth.svelte.js';
+	import { auth, initAuth, isStaff } from '$lib/auth.svelte.js';
 	import LoginCard from '$lib/components/LoginCard.svelte';
 	import PortalShell from '$lib/components/PortalShell.svelte';
 
 	let { children } = $props();
 
-	const links = [
+	const links = $derived([
 		{ href: '/extranet', label: 'Inicio' },
 		{ href: '/extranet/pedidos', label: 'Mis pedidos' },
-		{ href: '/extranet/perfil', label: 'Mi perfil' }
-	];
+		{ href: '/extranet/perfil', label: 'Mi perfil' },
+		...(isStaff() ? [{ href: '/intranet', label: 'Ir a la intranet' }] : [])
+	]);
 
 	onMount(initAuth);
 </script>

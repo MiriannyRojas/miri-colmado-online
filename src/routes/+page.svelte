@@ -27,6 +27,26 @@ const supabase = createClient(
   let selectedCategory = $state('all');
 
   let user = $state(null);
+  let isStaffUser = $state(false);
+
+  // Solo el personal (staff/admin) ve el botón de la intranet. El rol vive en la base de datos.
+  $effect(() => {
+    const currentUser = user;
+    isStaffUser = false;
+    if (!currentUser) return;
+    let cancelled = false;
+    supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', currentUser.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) isStaffUser = data?.role === 'staff' || data?.role === 'admin';
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
   let showAuth = $state(false);
   let authMode = $state('login');
 
@@ -368,6 +388,10 @@ const supabase = createClient(
 
   <div class="header-actions">
     {#if user}
+      {#if isStaffUser}
+        <a class="outline-button" href="/intranet">Intranet</a>
+      {/if}
+
       <span class="user-email">
         {user.email}
       </span>
@@ -781,7 +805,6 @@ const supabase = createClient(
   <p>Tu colmado de confianza.</p>
 
   <span>© {new Date().getFullYear()} Miri. Todos los derechos reservados.</span>
-  <a class="staff-link" href="/intranet">Acceso del personal</a>
 </footer>
 
 {#if showAuth}
@@ -2179,12 +2202,4 @@ const supabase = createClient(
     }
   }
 
-  .staff-link {
-    color: #7a887e;
-    font-size: 12px;
-  }
-
-  .staff-link:hover {
-    color: #176b45;
-  }
 </style>
