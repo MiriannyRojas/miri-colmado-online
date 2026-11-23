@@ -363,6 +363,7 @@ const supabase = createClient(
     <a href="#productos">Productos</a>
     <a href="#nosotros">Nosotros</a>
     <a href="#contacto">Contáctanos</a>
+    <a href="/extranet">Mi extranet</a>
   </nav>
 
   <div class="header-actions">
@@ -780,6 +781,7 @@ const supabase = createClient(
   <p>Tu colmado de confianza.</p>
 
   <span>© {new Date().getFullYear()} Miri. Todos los derechos reservados.</span>
+  <a class="staff-link" href="/intranet">Acceso del personal</a>
 </footer>
 
 {#if showAuth}
@@ -2175,5 +2177,14 @@ const supabase = createClient(
     .auth-modal {
       padding: 27px;
     }
+  }
+
+  .staff-link {
+    color: #7a887e;
+    font-size: 12px;
+  }
+
+  .staff-link:hover {
+    color: #176b45;
   }
 </style>
