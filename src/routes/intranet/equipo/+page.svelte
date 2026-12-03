@@ -4,15 +4,20 @@
 	import { supabase } from '$lib/supabase.js';
 	import { formatDate } from '$lib/format.js';
 
-	let team = $state([]);
+	let people = $state([]);
 	let loading = $state(true);
 	let error = $state('');
 	let message = $state('');
 	let isError = $state(false);
 	let email = $state('');
+	let role = $state('staff');
 	let busy = $state(false);
 
 	let isAdmin = $derived(auth.profile?.role === 'admin');
+	let team = $derived(people.filter((p) => p.role === 'staff' || p.role === 'admin'));
+	let suppliers = $derived(people.filter((p) => p.role === 'supplier'));
+
+	const ROLE_LABEL = { admin: 'Administrador', staff: 'Empleado', supplier: 'Proveedor' };
 
 	function notify(text, err = false) {
 		message = text;
@@ -23,97 +28,123 @@
 		const { data, error: err } = await supabase
 			.from('profiles')
 			.select('id, full_name, email, phone, role, created_at')
-			.in('role', ['staff', 'admin'])
+			.in('role', ['staff', 'admin', 'supplier'])
 			.order('full_name');
 		if (err) error = err.message;
-		else team = data ?? [];
+		else people = data ?? [];
 		loading = false;
 	}
 
-	async function setStaff(targetEmail, makeStaff) {
+	async function setRole(targetEmail, newRole) {
 		busy = true;
-		const { error: err } = await supabase.rpc('set_staff_role', {
+		const { error: err } = await supabase.rpc('set_user_role', {
 			p_email: targetEmail,
-			p_staff: makeStaff
+			p_role: newRole
 		});
 		busy = false;
-		if (err) return notify(err.message, true);
-		notify(makeStaff ? `${targetEmail} ahora es empleado.` : `${targetEmail} ya no tiene acceso a la intranet.`);
+		if (err) {
+			notify(err.message, true);
+			return false;
+		}
+		notify(
+			newRole === 'customer'
+				? `${targetEmail} volvió a ser cliente.`
+				: `${targetEmail} ahora es ${newRole === 'staff' ? 'empleado' : 'proveedor'}.`
+		);
 		await load();
+		return true;
 	}
 
-	async function addEmployee(event) {
+	async function addPerson(event) {
 		event.preventDefault();
-		await setStaff(email.trim(), true);
-		if (!isError) email = '';
+		if (await setRole(email.trim(), role)) email = '';
 	}
 
-	async function removeEmployee(person) {
-		if (!confirm(`¿Quitar el acceso a la intranet a ${person.full_name || person.email}?`)) return;
-		await setStaff(person.email, false);
+	async function removePerson(person) {
+		if (!confirm(`¿Quitar el rol de ${ROLE_LABEL[person.role].toLowerCase()} a ${person.full_name || person.email}? Pasará a ser cliente.`)) return;
+		await setRole(person.email, 'customer');
 	}
-
-	onMount(load);
 </script>
 
 <div class="page-head">
 	<div>
-		<h1>Equipo</h1>
-		<p>Directorio del personal de Miri.</p>
+		<h1>Equipo y proveedores</h1>
+		<p>Quién tiene acceso a la intranet y quiénes son proveedores.</p>
 	</div>
 </div>
 
 {#if message}<p class="notice" class:error={isError} role="status">{message}</p>{/if}
 
 {#if isAdmin}
-	<form class="panel" onsubmit={addEmployee}>
-		<h2>Agregar empleado</h2>
+	<form class="panel" onsubmit={addPerson}>
+		<h2>Asignar rol</h2>
 		<p>
-			La persona primero debe crear su cuenta en la tienda (queda como cliente). Escribe aquí el
-			correo con el que se registró para darle acceso a la intranet.
+			La persona primero debe crear su cuenta en la tienda (queda como cliente). Escribe el correo con
+			el que se registró. Los <strong>empleados</strong> acceden a la intranet; los
+			<strong>proveedores</strong> solo a la extranet y no ven la intranet.
 		</p>
 		<div class="form-grid">
 			<div class="field">
-				<label for="emp-email">Correo del empleado</label>
-				<input id="emp-email" type="email" bind:value={email} required placeholder="empleado@ejemplo.com" />
+				<label for="emp-email">Correo</label>
+				<input id="emp-email" type="email" bind:value={email} required placeholder="persona@ejemplo.com" />
 			</div>
-			<div><button class="btn primary" disabled={busy}>{busy ? 'Guardando...' : 'Dar acceso'}</button></div>
+			<div class="field">
+				<label for="emp-role">Rol</label>
+				<select id="emp-role" bind:value={role}>
+					<option value="staff">Empleado (con intranet)</option>
+					<option value="supplier">Proveedor (sin intranet)</option>
+				</select>
+			</div>
+			<div><button class="btn primary" disabled={busy}>{busy ? 'Guardando...' : 'Asignar rol'}</button></div>
 		</div>
 	</form>
 {/if}
 
-<div class="panel">
-	{#if error}
-		<p class="notice error">{error}</p>
-	{:else if loading}
-		<p class="loading">Cargando...</p>
-	{:else if team.length === 0}
-		<p class="empty">No hay personal registrado.</p>
-	{:else}
-		<div class="table-wrap">
-			<table>
-				<thead>
-					<tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Rol</th><th>Desde</th>{#if isAdmin}<th></th>{/if}</tr>
-				</thead>
-				<tbody>
-					{#each team as person (person.id)}
-						<tr>
-							<td><strong>{person.full_name || '—'}</strong></td>
-							<td>{person.email}</td>
-							<td>{person.phone || '—'}</td>
-							<td><span class="badge">{person.role === 'admin' ? 'Administrador' : 'Empleado'}</span></td>
-							<td>{formatDate(person.created_at)}</td>
-							{#if isAdmin}
-								<td>
-									{#if person.role === 'staff'}
-										<button class="btn danger" disabled={busy} onclick={() => removeEmployee(person)}>Quitar acceso</button>
-									{/if}
-								</td>
-							{/if}
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	{/if}
-</div>
+{#snippet table(list, title, emptyText)}
+	<div class="panel">
+		<h2>{title} ({list.length})</h2>
+		{#if loading}
+			<p class="loading">Cargando...</p>
+		{:else if list.length === 0}
+			<p class="empty">{emptyText}</p>
+		{:else}
+			<div class="table-wrap">
+				<table>
+					<thead>
+						<tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Rol</th><th>Desde</th>{#if isAdmin}<th></th>{/if}</tr>
+					</thead>
+					<tbody>
+						{#each list as person (person.id)}
+							<tr>
+								<td><strong>{person.full_name || '—'}</strong></td>
+								<td>{person.email}</td>
+								<td>{person.phone || '—'}</td>
+								<td><span class="badge">{ROLE_LABEL[person.role]}</span></td>
+								<td>{formatDate(person.created_at)}</td>
+								{#if isAdmin}
+									<td>
+										{#if person.role !== 'admin'}
+											<button class="btn danger" disabled={busy} onclick={() => removePerson(person)}>Quitar rol</button>
+										{/if}
+									</td>
+								{/if}
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
+{#if error}
+	<p class="notice error">{error}</p>
+{:else}
+	{@render table(team, 'Equipo', 'No hay personal registrado.')}
+	{@render table(suppliers, 'Proveedores', 'Todavía no hay proveedores.')}
+{/if}
+
+<svelte:head>
+	<title>Equipo | Intranet Miri</title>
+</svelte:head>
+
