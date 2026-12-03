@@ -19,6 +19,14 @@
 		isError = false;
 
 		try {
+			if (mode === 'forgot') {
+				const { error } = await supabase.auth.resetPasswordForEmail(email, {
+					redirectTo: `${window.location.origin}/restablecer`
+				});
+				if (error) throw error;
+				message = 'Si ese correo tiene cuenta, te enviamos un enlace para crear una contraseña nueva.';
+				return;
+			}
 			if (mode === 'register') {
 				const { data, error } = await supabase.auth.signUp({
 					email,
@@ -55,18 +63,26 @@
 		<label for="lc-email">Correo electrónico</label>
 		<input id="lc-email" type="email" bind:value={email} required autocomplete="email" />
 
-		<label for="lc-password">Contraseña</label>
-		<input
-			id="lc-password"
-			type="password"
-			bind:value={password}
-			required
-			minlength="6"
-			autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
-		/>
+		{#if mode !== 'forgot'}
+			<label for="lc-password">Contraseña</label>
+			<input
+				id="lc-password"
+				type="password"
+				bind:value={password}
+				required
+				minlength="6"
+				autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
+			/>
+		{/if}
 
 		<button class="btn primary" disabled={loading}>
-			{loading ? 'Procesando...' : mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}
+			{loading
+				? 'Procesando...'
+				: mode === 'login'
+					? 'Iniciar sesión'
+					: mode === 'register'
+						? 'Crear cuenta'
+						: 'Enviar enlace'}
 		</button>
 	</form>
 
@@ -74,7 +90,15 @@
 		<p class="msg" class:error={isError} role="status">{message}</p>
 	{/if}
 
-	{#if allowRegister}
+	<p class="switch">
+		{#if mode === 'forgot'}
+			<button type="button" onclick={() => { mode = 'login'; message = ''; }}>← Volver a iniciar sesión</button>
+		{:else if mode === 'login'}
+			<button type="button" onclick={() => { mode = 'forgot'; message = ''; }}>¿Olvidaste tu contraseña?</button>
+		{/if}
+	</p>
+
+	{#if allowRegister && mode !== 'forgot'}
 		<p class="switch">
 			{mode === 'login' ? '¿Todavía no tienes cuenta?' : '¿Ya tienes una cuenta?'}
 			<button type="button" onclick={() => { mode = mode === 'login' ? 'register' : 'login'; message = ''; }}>
