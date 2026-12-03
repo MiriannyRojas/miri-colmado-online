@@ -114,6 +114,19 @@ const supabase = createClient(
     message = '';
 
     try {
+      if (authMode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/restablecer`
+        });
+
+        if (error) throw error;
+
+        message =
+          'Si ese correo tiene cuenta, te enviamos un enlace para crear una contraseña nueva.';
+        showAuth = false;
+        return;
+      }
+
       if (authMode === 'register') {
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -832,13 +845,19 @@ const supabase = createClient(
       <div class="auth-logo">M</div>
 
       <h2 id="auth-title">
-        {authMode === 'login' ? '¡Qué bueno verte!' : 'Únete a Miri'}
+        {authMode === 'login'
+          ? '¡Qué bueno verte!'
+          : authMode === 'forgot'
+            ? 'Recupera tu contraseña'
+            : 'Únete a Miri'}
       </h2>
 
       <p>
         {authMode === 'login'
           ? 'Inicia sesión en tu cuenta.'
-          : 'Crea tu cuenta para comenzar.'}
+          : authMode === 'forgot'
+            ? 'Escribe tu correo y te enviamos un enlace para crear una contraseña nueva.'
+            : 'Crea tu cuenta para comenzar.'}
       </p>
 
       <form onsubmit={handleAuth}>
@@ -867,42 +886,70 @@ const supabase = createClient(
           autocomplete="email"
         />
 
-        <label for="password">Contraseña</label>
+        {#if authMode !== 'forgot'}
+          <label for="password">Contraseña</label>
 
-        <input
-          id="password"
-          type="password"
-          bind:value={password}
-          placeholder="Mínimo 6 caracteres"
-          required
-          minlength="6"
-          autocomplete={
-            authMode === 'login' ? 'current-password' : 'new-password'
-          }
-        />
+          <input
+            id="password"
+            type="password"
+            bind:value={password}
+            placeholder="Mínimo 6 caracteres"
+            required
+            minlength="6"
+            autocomplete={
+              authMode === 'login' ? 'current-password' : 'new-password'
+            }
+          />
+        {/if}
 
         <button class="primary-button auth-submit" disabled={authLoading}>
           {authLoading
             ? 'Procesando...'
             : authMode === 'login'
               ? 'Iniciar sesión'
-              : 'Crear cuenta'}
+              : authMode === 'forgot'
+                ? 'Enviar enlace'
+                : 'Crear cuenta'}
         </button>
       </form>
 
-      <p class="auth-switch">
-        {authMode === 'login'
-          ? '¿Todavía no tienes cuenta?'
-          : '¿Ya tienes una cuenta?'}
+      {#if authMode === 'login'}
+        <p class="auth-switch">
+          <button
+            onclick={() => {
+              authMode = 'forgot';
+              message = '';
+            }}
+          >
+            ¿Olvidaste tu contraseña?
+          </button>
+        </p>
+      {/if}
 
-        <button
-          onclick={() => {
-            authMode = authMode === 'login' ? 'register' : 'login';
-            message = '';
-          }}
-        >
-          {authMode === 'login' ? 'Regístrate' : 'Inicia sesión'}
-        </button>
+      <p class="auth-switch">
+        {#if authMode === 'forgot'}
+          <button
+            onclick={() => {
+              authMode = 'login';
+              message = '';
+            }}
+          >
+            ← Volver a iniciar sesión
+          </button>
+        {:else}
+          {authMode === 'login'
+            ? '¿Todavía no tienes cuenta?'
+            : '¿Ya tienes una cuenta?'}
+
+          <button
+            onclick={() => {
+              authMode = authMode === 'login' ? 'register' : 'login';
+              message = '';
+            }}
+          >
+            {authMode === 'login' ? 'Regístrate' : 'Inicia sesión'}
+          </button>
+        {/if}
       </p>
     </section>
   </div>
